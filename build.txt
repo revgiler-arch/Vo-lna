@@ -1,0 +1,126 @@
+ios/Volna/Core/Artists.swift:119:14: warning: instance method 'lock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+117 |         guard key.count >= 2 else { return nil }
+118 |         if let r = Store.shared.artist(key) { return r }
+119 |         lock.lock()
+    |              `- warning: instance method 'lock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+120 |         let miss = misses[key]
+121 |         lock.unlock()
+
+ios/Volna/Core/Artists.swift:121:14: warning: instance method 'unlock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+119 |         lock.lock()
+120 |         let miss = misses[key]
+121 |         lock.unlock()
+    |              `- warning: instance method 'unlock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+122 |         if let m = miss, Date().timeIntervalSince(m) < 6 * 3600 { return nil }
+123 |         // сетевая ошибка — не запоминаем
+
+ios/Volna/Core/Artists.swift:149:18: warning: instance method 'lock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+147 |         }
+148 |         guard let best = ms.indices.max(by: { score($0) < score($1) }) else {
+149 |             lock.lock(); misses[key] = Date(); lock.unlock()
+    |                  `- warning: instance method 'lock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+150 |             return nil
+151 |         }
+
+ios/Volna/Core/Artists.swift:149:53: warning: instance method 'unlock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+147 |         }
+148 |         guard let best = ms.indices.max(by: { score($0) < score($1) }) else {
+149 |             lock.lock(); misses[key] = Date(); lock.unlock()
+    |                                                     `- warning: instance method 'unlock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+150 |             return nil
+151 |         }
+
+ios/Volna/Core/Artists.swift:168:14: warning: instance method 'lock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+166 | 
+167 |     static func page(_ ref: ArtistRef) async -> ArtistPage? {
+168 |         lock.lock()
+    |              `- warning: instance method 'lock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+169 |         let c = pages[ref.id]
+170 |         lock.unlock()
+
+ios/Volna/Core/Artists.swift:170:14: warning: instance method 'unlock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+168 |         lock.lock()
+169 |         let c = pages[ref.id]
+170 |         lock.unlock()
+    |              `- warning: instance method 'unlock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+171 |         if let c = c, Date().timeIntervalSince(c.1) < 6 * 3600 { return c.0 }
+172 |         guard var p = try? await Music.artistPage(ref.id) else { return nil }
+
+ios/Volna/Core/Artists.swift:174:14: warning: instance method 'lock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+172 |         guard var p = try? await Music.artistPage(ref.id) else { return nil }
+173 |         if p.ref.name.isEmpty { p.ref = ref }
+174 |         lock.lock()
+    |              `- warning: instance method 'lock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+175 |         if pages.count > 300 { pages.removeAll() }
+176 |         pages[ref.id] = (p, Date())
+
+ios/Volna/Core/Artists.swift:177:14: warning: instance method 'unlock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+175 |         if pages.count > 300 { pages.removeAll() }
+176 |         pages[ref.id] = (p, Date())
+177 |         lock.unlock()
+    |              `- warning: instance method 'unlock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+178 |         return p
+179 |     }
+ios/Volna/Core/Streams.swift:54:14: warning: instance method 'lock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+ 52 | 
+ 53 |     static func resolve(_ id: String) async throws -> Stream {
+ 54 |         lock.lock()
+    |              `- warning: instance method 'lock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+ 55 |         let cached = cache[id]
+ 56 |         lock.unlock()
+
+ios/Volna/Core/Streams.swift:56:14: warning: instance method 'unlock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+ 54 |         lock.lock()
+ 55 |         let cached = cache[id]
+ 56 |         lock.unlock()
+    |              `- warning: instance method 'unlock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+ 57 |         if let c = cached, Date().timeIntervalSince(c.at) < 4 * 3600 { return c }
+ 58 | 
+
+ios/Volna/Core/Streams.swift:64:22: warning: instance method 'lock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+ 62 |             do {
+ 63 |                 let s = try await fetch(id, c)
+ 64 |                 lock.lock(); cache[id] = s; lock.unlock()
+    |                      `- warning: instance method 'lock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+ 65 |                 lastReport = "\(c.key) OK" + (errors.isEmpty ? "" : " (до этого: \(errors.joined(separator: "; ")))")
+ 66 |                 return s
+
+ios/Volna/Core/Streams.swift:64:50: warning: instance method 'unlock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+ 62 |             do {
+ 63 |                 let s = try await fetch(id, c)
+ 64 |                 lock.lock(); cache[id] = s; lock.unlock()
+    |                                                  `- warning: instance method 'unlock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+ 65 |                 lastReport = "\(c.key) OK" + (errors.isEmpty ? "" : " (до этого: \(errors.joined(separator: "; ")))")
+ 66 |                 return s
+
+ios/Volna/Core/Streams.swift:96:14: warning: instance method 'lock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+ 94 | 
+ 95 |     private static func visitorData(_ c: Client) async throws -> String {
+ 96 |         lock.lock()
+    |              `- warning: instance method 'lock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+ 97 |         let v = visitors[c.key]
+ 98 |         lock.unlock()
+
+ios/Volna/Core/Streams.swift:98:14: warning: instance method 'unlock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+ 96 |         lock.lock()
+ 97 |         let v = visitors[c.key]
+ 98 |         lock.unlock()
+    |              `- warning: instance method 'unlock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+ 99 |         if let v = v, Date().timeIntervalSince(v.1) < 3600 { return v.0 }
+100 |         let j = try await Net.postJSON("https://www.youtube.com/youtubei/v1/visitor_id?prettyPrint=false",
+
+ios/Volna/Core/Streams.swift:103:14: warning: instance method 'lock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+101 |                                        body: body(c, visitor: nil), headers: headers(c))
+102 |         guard let s = j.obj("responseContext")?.str("visitorData"), !s.isEmpty else { throw YTError.bad("visitorData") }
+103 |         lock.lock(); visitors[c.key] = (s, Date()); lock.unlock()
+    |              `- warning: instance method 'lock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+104 |         return s
+105 |     }
+
+ios/Volna/Core/Streams.swift:103:58: warning: instance method 'unlock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+101 |                                        body: body(c, visitor: nil), headers: headers(c))
+102 |         guard let s = j.obj("responseContext")?.str("visitorData"), !s.isEmpty else { throw YTError.bad("visitorData") }
+103 |         lock.lock(); visitors[c.key] = (s, Date()); lock.unlock()
+    |                                                          `- warning: instance method 'unlock' is unavailable from asynchronous contexts; Use async-safe scoped locking instead; this is an error in the Swift 6 language mode
+104 |         return s
+105 |     }
