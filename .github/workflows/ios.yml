@@ -22,6 +22,7 @@ jobs:
           set -o pipefail
           xcodebuild -project Volna.xcodeproj -scheme Volna -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            MARKETING_VERSION="0.1.${{ github.run_number }}" CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build 2>&1 | tee /tmp/xcodebuild.log | grep -E "error:|warning: .*(deprecated|unavailable)|BUILD" || true
           test -d build/Build/Products/Release-iphoneos/Volna.app
       - name: Package .ipa
@@ -30,6 +31,29 @@ jobs:
           cp -R ios/build/Build/Products/Release-iphoneos/Volna.app Payload/
           zip -qr Volna.ipa Payload
           ls -la Volna.ipa
+      - name: AltStore / Feather source
+        run: |
+          python3 - <<'PY'
+          import json, os, datetime
+          repo = os.environ["GITHUB_REPOSITORY"]
+          base = f"https://github.com/{repo}/releases/download/ios-latest"
+          ver = "0.1.${{ github.run_number }}"
+          date = datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
+          size = os.path.getsize("Volna.ipa")
+          icon = f"https://raw.githubusercontent.com/{repo}/main/ios/Volna/Assets.xcassets/AppIcon.appiconset/icon.png"
+          desc = "Музыка с YouTube без рекламы: поиск, «Для вас» по похожим исполнителям, фоновое воспроизведение."
+          app = {
+              "name": "Волна", "bundleIdentifier": "com.revgiler.volna", "developerName": "revgiler-arch",
+              "subtitle": "Музыка без рекламы", "localizedDescription": desc, "iconURL": icon, "tintColor": "8FA8FF",
+              "version": ver, "versionDate": date, "downloadURL": f"{base}/Volna.ipa", "size": size,
+              "versions": [{"version": ver, "buildVersion": "${{ github.run_number }}", "date": date, "size": size,
+                            "downloadURL": f"{base}/Volna.ipa", "minOSVersion": "16.0", "localizedDescription": desc}],
+          }
+          src = {"name": "Волна", "identifier": "com.revgiler.volna.source", "subtitle": "Волна для iPhone и iPad",
+                 "sourceURL": f"{base}/source.json", "iconURL": icon, "tintColor": "8FA8FF", "apps": [app], "news": []}
+          json.dump(src, open("source.json", "w"), ensure_ascii=False, indent=2)
+          PY
+          cat source.json
       - name: Publish build log on failure
         if: failure()
         run: |
@@ -49,6 +73,8 @@ jobs:
           tag_name: ios-latest
           name: Волна для iPhone/iPad
           prerelease: true
-          files: Volna.ipa
+          files: |
+            Volna.ipa
+            source.json
           body: |
             Волна для iOS / iPadOS 16+. Файл не подписан — ставьте через SideStore, AltStore или Sideloadly со своим Apple ID.
