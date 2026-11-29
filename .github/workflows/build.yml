@@ -3,6 +3,7 @@ name: Build APK
 on:
   push:
     branches: [main]
+    paths-ignore: ['ios/**', '.github/workflows/ios.yml', '.github/workflows/ios-probe.yml']
   workflow_dispatch:
 
 permissions:

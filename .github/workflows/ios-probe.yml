@@ -1,0 +1,25 @@
+name: Probe iOS core
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift --version || true
+      - name: Build and run
+        run: |
+          swiftc -O ios/Volna/Core/*.swift ios/probe/main.swift -o /tmp/probe > /tmp/build.txt 2>&1 || true
+          (timeout 300 /tmp/probe || echo "probe failed") > /tmp/probe.txt 2>&1
+      - name: Publish
+        if: always()
+        run: |
+          git config user.name ci && git config user.email ci@users.noreply.github.com
+          git checkout --orphan ios-probe-results && git rm -rf -q . && rm -rf ios 2>/dev/null || true
+          cp /tmp/probe.txt probe.txt; cp /tmp/build.txt build.txt
+          git add probe.txt build.txt && git commit -q -m probe && git push -f origin ios-probe-results

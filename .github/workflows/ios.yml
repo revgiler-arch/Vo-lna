@@ -1,0 +1,54 @@
+name: Build iOS
+
+on:
+  push:
+    branches: [main]
+    paths: ['ios/**', '.github/workflows/ios.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - name: Build
+        run: |
+          cd ios
+          xcodegen generate
+          set -o pipefail
+          xcodebuild -project Volna.xcodeproj -scheme Volna -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build 2>&1 | tee /tmp/xcodebuild.log | grep -E "error:|warning: .*(deprecated|unavailable)|BUILD" || true
+          test -d build/Build/Products/Release-iphoneos/Volna.app
+      - name: Package .ipa
+        run: |
+          mkdir -p Payload
+          cp -R ios/build/Build/Products/Release-iphoneos/Volna.app Payload/
+          zip -qr Volna.ipa Payload
+          ls -la Volna.ipa
+      - name: Publish build log on failure
+        if: failure()
+        run: |
+          grep -E "error:" -A3 /tmp/xcodebuild.log | head -200 > /tmp/errors.txt || true
+          tail -80 /tmp/xcodebuild.log >> /tmp/errors.txt || true
+          git config user.name ci && git config user.email ci@users.noreply.github.com
+          git checkout --orphan ios-build-log && git rm -rf -q . && rm -rf ios Payload 2>/dev/null || true
+          cp /tmp/errors.txt errors.txt && git add errors.txt && git commit -q -m log && git push -f origin ios-build-log
+      - name: Replace previous release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release delete ios-latest --cleanup-tag -y -R "$GITHUB_REPOSITORY" || true
+      - uses: softprops/action-gh-release@v2
+        if: github.ref == 'refs/heads/main'
+        with:
+          tag_name: ios-latest
+          name: Волна для iPhone/iPad
+          prerelease: true
+          files: Volna.ipa
+          body: |
+            Волна для iOS / iPadOS 16+. Файл не подписан — ставьте через SideStore, AltStore или Sideloadly со своим Apple ID.
