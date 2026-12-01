@@ -210,7 +210,7 @@ object Yt {
             info.audioStreams.filter { it.isUrl && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP }
         }
         val best = candidates.maxByOrNull { maxOf(it.averageBitrate, it.bitrate) }
-            ?: error("Нет аудиопотока для $id")
+            ?: throw NoStreamException("Нет аудиопотока для $id")
         return best.content
     }
 
@@ -242,3 +242,6 @@ object Yt {
             ?: list.maxByOrNull { it.height })?.url
     }
 }
+
+/** YouTube ответил, но звука для трека нет. */
+class NoStreamException(message: String) : Exception(message)

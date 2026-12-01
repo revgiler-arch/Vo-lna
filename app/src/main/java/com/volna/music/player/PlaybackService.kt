@@ -291,7 +291,7 @@ class PlaybackService : MediaSessionService() {
                 }
                 else -> showStopped(
                     if (blocked) "YouTube приостановил выдачу (проверка на бота). Нажмите «Продолжить»."
-                    else "Не удалось загрузить трек: ${com.volna.music.ui.describeError(error).substringBefore("\n\n")}",
+                    else "Не удалось загрузить трек: ${com.volna.music.ui.shortError(error)}",
                 )
             }
         }

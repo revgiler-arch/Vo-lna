@@ -245,7 +245,7 @@ class MainVm(app: Application) : AndroidViewModel(app) {
                     toast("Радио: ${MoodRadio.title(a, m)}")
                 }
             } catch (e: Exception) {
-                toast(describeError(e).substringBefore("\n\n"))
+                toast(shortError(e))
             } finally {
                 radioLoading = false
             }
@@ -360,7 +360,7 @@ class MainVm(app: Application) : AndroidViewModel(app) {
             c.addListener(object : Player.Listener {
                 override fun onEvents(player: Player, events: Player.Events) = sync()
                 override fun onPlayerError(error: PlaybackException) {
-                    Toast.makeText(ctx, describeError(error).substringBefore("\n\n"), Toast.LENGTH_LONG).show()
+                    Toast.makeText(ctx, shortError(error), Toast.LENGTH_LONG).show()
                 }
             })
             sync()
@@ -879,11 +879,31 @@ class MainVm(app: Application) : AndroidViewModel(app) {
         Toast.makeText(getApplication(), text, Toast.LENGTH_SHORT).show()
 }
 
+/** Часы устройства явно отстают (магнитолы после отключения питания часто сбрасывают дату). */
+fun clockIsWrong(): Boolean = System.currentTimeMillis() < 1_793_491_200_000L // 1 ноября 2026
+
+private fun causes(e: Throwable): List<Throwable> = buildList {
+    var t: Throwable? = e
+    while (t != null && size < 20) {
+        add(t)
+        val c = t.cause
+        t = if (c === t) null else c
+    }
+}
+
 /** Понятное описание ошибки + технические детали, чтобы можно было прислать скриншот. */
 fun describeError(e: Throwable): String {
-    var root: Throwable = e
-    while (root.cause != null && root.cause !== root) root = root.cause!!
+    val chain = causes(e)
+    val root = chain.last()
+    fun has(test: (Throwable) -> Boolean) = chain.any(test)
+    val http = chain.firstNotNullOfOrNull {
+        (it as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)?.responseCode
+    }
     val human = when {
+        clockIsWrong() ->
+            "На устройстве неверные дата и время (${java.text.SimpleDateFormat("dd.MM.yyyy", java.util.Locale("ru")).format(java.util.Date())}) — " +
+                "из‑за этого YouTube не открывает защищённое соединение. Включите в настройках «Дата и время» → " +
+                "«Автоматически» или поставьте сегодняшнюю дату вручную."
         isBotBlock(e) ->
             if (com.volna.music.data.YtAccount.isLoggedIn) {
                 "YouTube просит подтвердить, что вы не бот, — так бывает с VPN и мобильным интернетом. " +
@@ -892,23 +912,37 @@ fun describeError(e: Throwable): String {
                 "YouTube просит подтвердить, что вы не бот, — так бывает с VPN и мобильным интернетом. " +
                     "Помогает вход в Google: Библиотека → YouTube → «Войти через Google». Или смените сеть."
             }
-        e is org.schabi.newpipe.extractor.exceptions.ReCaptchaException ||
-            root is org.schabi.newpipe.extractor.exceptions.ReCaptchaException ->
-            "YouTube временно ограничил запросы с этого IP (так бывает с мобильным интернетом и VPN). " +
-                "Попробуйте Wi‑Fi, выключите VPN или подождите."
-        root is java.net.UnknownHostException ->
+        has { it is java.net.UnknownHostException } ->
             "Не удаётся найти сервер YouTube. Нет интернета, или его блокирует DNS / блокировщик рекламы / «Частный DNS»."
-        root is javax.net.ssl.SSLException || root is java.security.cert.CertificateException ->
-            "Ошибка защищённого соединения. Проверьте дату и время на телефоне, выключите VPN или фильтр трафика."
-        root is java.net.SocketTimeoutException || root is java.net.ConnectException ->
+        has {
+            it is javax.net.ssl.SSLException || it is java.security.cert.CertificateException ||
+                it is java.security.cert.CertPathValidatorException
+        } ->
+            "Ошибка защищённого соединения. Проверьте дату и время на устройстве, выключите VPN или фильтр трафика."
+        has { it is java.net.SocketTimeoutException || it is java.net.ConnectException } ->
             "Сервер YouTube не отвечает. Слабый интернет или соединение блокируется."
+        http == 403 || http == 410 ->
+            "YouTube отклонил ссылку на поток (HTTP $http). Нажмите трек ещё раз — ссылка обновится."
+        http != null -> "YouTube ответил ошибкой HTTP $http."
+        has { it is com.volna.music.data.NoStreamException } ->
+            "Для этого трека YouTube не отдал звук. Попробуйте другую версию трека из поиска."
         else -> "Не удалось загрузить с YouTube."
     }
-    return "$human\n\n[${root.javaClass.simpleName}: ${root.message ?: e.message ?: "-"}]"
+    return "$human\n\n[${technical(e)}]"
 }
 
+/** Короткая техническая причина: «Класс: сообщение» самой глубокой ошибки. */
+fun technical(e: Throwable): String {
+    val root = causes(e).last()
+    return "${root.javaClass.simpleName}: ${(root.message ?: e.message ?: "-").take(160)}"
+}
 
-/** YouTube временно заблокировал анонимный доступ с этого IP. */
+/** Текст для всплывающего сообщения: понятная причина + коротко техническая (для скриншота). */
+fun shortError(e: Throwable): String {
+    val d = describeError(e)
+    return d.substringBefore("\n\n") + "\n[" + technical(e).take(90) + "]"
+}
+
 fun isBotBlock(e: Throwable): Boolean {
     var t: Throwable? = e
     while (t != null) {
