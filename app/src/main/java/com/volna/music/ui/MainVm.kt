@@ -180,7 +180,9 @@ class MainVm(app: Application) : AndroidViewModel(app) {
                 update = Updater.check(ctx)
                 if (manual && update == null) toast("У вас последняя версия")
             } catch (e: Exception) {
-                if (manual) toast("Не удалось проверить: ${e.message}")
+                // не получилось (нет сети, сбой GitHub) — повторим через пару минут, а не через полчаса
+                lastUpdateCheck = System.currentTimeMillis() - 28 * 60_000L
+                if (manual) toast("Не удалось проверить: ${shortError(e).substringBefore("\n")}\n[${technical(e).take(90)}]")
             }
         }
     }
