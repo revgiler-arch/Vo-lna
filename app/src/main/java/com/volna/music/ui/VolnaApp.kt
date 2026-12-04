@@ -165,6 +165,7 @@ private fun MiniPlayer(vm: MainVm, onOpen: () -> Unit) {
                 progress = { progress.coerceIn(0f, 1f) },
                 modifier = Modifier.fillMaxWidth().height(2.dp),
             )
+            if (vm.botBlocked) BotCheckBanner(vm, compact = true)
             Row(
                 Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -181,6 +182,66 @@ private fun MiniPlayer(vm: MainVm, onOpen: () -> Unit) {
                 }
                 PlayPauseButton(vm, big = false)
                 IconButton(onClick = vm::next) { Icon(Icons.Filled.SkipNext, "Следующий") }
+            }
+        }
+    }
+}
+
+/**
+ * YouTube просит «подтвердить, что вы не бот». Без аккаунта — кнопка входа в Google
+ * (с аккаунтом проверки обычно нет), после входа трек сразу пробуется снова.
+ */
+@Composable
+private fun BotCheckBanner(vm: MainVm, compact: Boolean) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val login = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(),
+    ) { vm.onLoginResult(it.resultCode == android.app.Activity.RESULT_OK) }
+    val openLogin = { login.launch(android.content.Intent(ctx, com.volna.music.LoginActivity::class.java)) }
+
+    Surface(
+        color = MaterialTheme.colorScheme.errorContainer,
+        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        shape = RoundedCornerShape(if (compact) 0.dp else 16.dp),
+        modifier = Modifier.fillMaxWidth().padding(if (compact) 0.dp else 12.dp),
+    ) {
+        if (compact) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "YouTube: подтвердите, что вы не бот",
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                if (!vm.ytLoggedIn) {
+                    androidx.compose.material3.TextButton(onClick = openLogin) { Text("Войти") }
+                }
+                androidx.compose.material3.TextButton(onClick = vm::retryAfterBotCheck) { Text("Повторить") }
+            }
+        } else {
+            Column(Modifier.padding(16.dp)) {
+                Text("YouTube просит подтвердить, что вы не бот", fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    if (vm.ytLoggedIn) {
+                        "Так бывает с мобильным интернетом и VPN. Смените сеть (Wi‑Fi ↔ мобильный) и нажмите «Повторить»."
+                    } else {
+                        "С аккаунтом Google YouTube обычно не проверяет. Войдите один раз — трек сразу заиграет."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (!vm.ytLoggedIn) {
+                        androidx.compose.material3.Button(onClick = openLogin) { Text("Войти через Google") }
+                        androidx.compose.material3.OutlinedButton(onClick = vm::retryAfterBotCheck) { Text("Повторить") }
+                    } else {
+                        androidx.compose.material3.Button(onClick = vm::retryAfterBotCheck) { Text("Повторить") }
+                    }
+                }
             }
         }
     }
@@ -253,6 +314,7 @@ private fun FullPlayer(vm: MainVm, onClose: () -> Unit) {
                     Column(Modifier.weight(1f).fillMaxSize()) {
                         PlayerTopBar(vm, showQueue, { showQueue = !showQueue }, onClose, onDownDrag, onDownEnd)
                         Spacer(Modifier.weight(1f))
+                        if (vm.botBlocked) BotCheckBanner(vm, compact = false)
                         PlayerTitle(vm, t, menu, { menu = it })
                         PlayerControls(vm, ink, rounded = RoundedCornerShape(topStart = 28.dp))
                     }
@@ -266,6 +328,7 @@ private fun FullPlayer(vm: MainVm, onClose: () -> Unit) {
                             SwipeArtwork(vm, t.thumb, onDownDrag, onDownEnd)
                         }
                     }
+                    if (vm.botBlocked) BotCheckBanner(vm, compact = false)
                     PlayerTitle(vm, t, menu, { menu = it })
                     PlayerControls(vm, ink, rounded = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
                 }

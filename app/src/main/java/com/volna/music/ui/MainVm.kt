@@ -53,6 +53,9 @@ class MainVm(app: Application) : AndroidViewModel(app) {
 
     var nowPlaying by mutableStateOf<Track?>(null); private set
     var isPlaying by mutableStateOf(false); private set
+
+    /** YouTube просит «подтвердить, что вы не бот» — в плеере показываем кнопку входа/повтора. */
+    var botBlocked by mutableStateOf(false); private set
     var isBuffering by mutableStateOf(false); private set
     var positionMs by mutableStateOf(0L); private set
     var durationMs by mutableStateOf(0L); private set
@@ -362,7 +365,11 @@ class MainVm(app: Application) : AndroidViewModel(app) {
             c.addListener(object : Player.Listener {
                 override fun onEvents(player: Player, events: Player.Events) = sync()
                 override fun onPlayerError(error: PlaybackException) {
-                    Toast.makeText(ctx, shortError(error), Toast.LENGTH_LONG).show()
+                    if (isBotBlock(error)) {
+                        botBlocked = true // объяснение и кнопка — прямо в плеере
+                    } else {
+                        Toast.makeText(ctx, shortError(error), Toast.LENGTH_LONG).show()
+                    }
                 }
             })
             sync()
@@ -375,6 +382,7 @@ class MainVm(app: Application) : AndroidViewModel(app) {
         val changed = current?.id != nowPlaying?.id
         nowPlaying = current
         isPlaying = c.isPlaying
+        if (c.isPlaying) botBlocked = false
         isBuffering = c.playbackState == Player.STATE_BUFFERING
         durationMs = c.duration.coerceAtLeast(0)
         queue = (0 until c.mediaItemCount).map { MediaItems.track(c.getMediaItemAt(it)) }
@@ -468,7 +476,20 @@ class MainVm(app: Application) : AndroidViewModel(app) {
         if (ok && ytLoggedIn) {
             toast("Вход выполнен")
             loadYt(fetchName = true)
+            // вошли из-за проверки на бота — сразу пробуем снова, уже с аккаунтом
+            if (botBlocked) retryAfterBotCheck()
         }
+    }
+
+    /** Повторить текущий трек после проверки на бота: свежая ссылка, заново подготовить и играть. */
+    fun retryAfterBotCheck() {
+        val c = controller ?: return
+        botBlocked = false
+        nowPlaying?.id?.let { com.volna.music.player.StreamResolver.invalidate(it) }
+        val pos = c.currentPosition.coerceAtLeast(0)
+        c.seekTo(c.currentMediaItemIndex.coerceAtLeast(0), pos)
+        c.prepare()
+        c.play()
     }
 
     fun loadYt(fetchName: Boolean = false) {
