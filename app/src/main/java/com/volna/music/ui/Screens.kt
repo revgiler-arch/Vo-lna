@@ -1,5 +1,8 @@
 package com.volna.music.ui
 
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.text.font.FontWeight
 import com.volna.music.data.QueueMode
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -86,6 +89,7 @@ fun HomeScreen(vm: MainVm, onArtist: (String) -> Unit, theme: AppTheme, onTheme:
 @Composable
 private fun HomeList(vm: MainVm, onArtist: (String) -> Unit, theme: AppTheme, onTheme: (AppTheme) -> Unit) {
     var themeMenu by remember { mutableStateOf(false) }
+    var donate by remember { mutableStateOf(false) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = listPadding) {
         item {
             SectionTitle("Волна") {
@@ -121,8 +125,14 @@ private fun HomeList(vm: MainVm, onArtist: (String) -> Unit, theme: AppTheme, on
                             leadingIcon = { Icon(Icons.Filled.SystemUpdate, null) },
                             onClick = { themeMenu = false; vm.checkUpdate(manual = true) },
                         )
+                        androidx.compose.material3.DropdownMenuItem(
+                            text = { Text("Поддержать разработчиков") },
+                            leadingIcon = { Icon(Icons.Filled.Favorite, null, tint = MaterialTheme.colorScheme.primary) },
+                            onClick = { themeMenu = false; donate = true },
+                        )
                     }
                 }
+                if (donate) DonateDialog { donate = false }
                 IconButton(onClick = vm::refreshHome, enabled = !vm.homeLoading) {
                     Icon(Icons.Filled.Refresh, "Обновить")
                 }
@@ -622,4 +632,78 @@ internal fun PlaylistRow(title: String, subtitle: String, thumb: String?, onClic
             }
         }
     }
+}
+
+
+// ============================== Поддержать разработчиков ==============================
+
+@Composable
+private fun DonateDialog(onDismiss: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var info by remember { mutableStateOf(com.volna.music.data.Donate.cached()) }
+    var loading by remember { mutableStateOf(info == null) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        info = com.volna.music.data.Donate.load()
+        loading = false
+    }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Filled.Favorite, null, tint = MaterialTheme.colorScheme.primary) },
+        title = { Text("Поддержать разработчиков") },
+        text = {
+            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+                val i = info
+                if (i == null) {
+                    if (loading) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+                    return@Column
+                }
+                Text(i.message)
+                if (i.methods.isEmpty()) {
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        "Способы поддержки скоро появятся здесь.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                i.methods.forEach { m ->
+                    Spacer(Modifier.height(12.dp))
+                    androidx.compose.material3.OutlinedCard(
+                        onClick = {
+                            val url = m.url
+                            if (url != null) {
+                                runCatching {
+                                    ctx.startActivity(
+                                        android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                                    )
+                                }
+                            } else if (m.copy != null) {
+                                val cm = ctx.getSystemService(android.content.ClipboardManager::class.java)
+                                cm?.setPrimaryClip(android.content.ClipData.newPlainText(m.title, m.copy))
+                                android.widget.Toast.makeText(ctx, "Скопировано: ${m.copy}", android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(Modifier.padding(14.dp)) {
+                            Text(m.title, fontWeight = FontWeight.SemiBold)
+                            m.copy?.let {
+                                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+                            }
+                            m.note?.let {
+                                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Text(
+                                if (m.url != null) "Нажмите, чтобы открыть" else "Нажмите, чтобы скопировать",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Закрыть") } },
+    )
 }
