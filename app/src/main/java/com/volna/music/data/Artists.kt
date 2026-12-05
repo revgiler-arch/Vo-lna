@@ -29,7 +29,7 @@ object Artists {
     private val prefs by lazy { App.instance.getSharedPreferences("artists", Context.MODE_PRIVATE) }
     private val pages = ConcurrentHashMap<String, Pair<ArtistPage, Long>>()
     private val misses = ConcurrentHashMap<String, Long>()
-    private val net = Semaphore(6)
+    private val net = Semaphore(8)
 
     // ---------- имя исполнителя ----------
 
@@ -181,10 +181,16 @@ object Artists {
 
     suspend fun page(ref: ArtistRef): ArtistPage? = withContext(Dispatchers.IO) {
         pages[ref.id]?.let { (p, at) -> if (System.currentTimeMillis() - at < PAGE_TTL) return@withContext p }
+        // с диска (сутки) — после перезапуска не качаем заново
+        HomeCache.loadPage(ref.id)?.let { cached ->
+            pages[ref.id] = cached to System.currentTimeMillis()
+            return@withContext cached
+        }
         val p = net.withPermit { runCatching { YtAccount.artistPage(ref.id) }.getOrNull() } ?: return@withContext null
         val fixed = if (p.ref.name.isBlank()) ArtistPage(ref, p.songs, p.similar) else p
         if (pages.size > 300) pages.clear()
         pages[ref.id] = fixed to System.currentTimeMillis()
+        HomeCache.savePage(fixed)
         fixed
     }
 

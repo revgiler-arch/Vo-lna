@@ -37,6 +37,7 @@ import com.volna.music.player.PlaybackService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.sync.Semaphore
@@ -332,7 +333,7 @@ class MainVm(app: Application) : AndroidViewModel(app) {
         checkUpdate()
         refreshBatteryHint()
         if (ytLoggedIn) loadYt()
-        refreshHome()
+        refreshHome(manual = false)
         refreshLibrary()
         viewModelScope.launch {
             while (true) {
@@ -563,21 +564,42 @@ class MainVm(app: Application) : AndroidViewModel(app) {
 
     // ---------- главная ----------
 
-    fun refreshHome() {
+    /** Крутилка «обновляется» на главной: только при ручном обновлении или когда показывать нечего. */
+    var homeSpinner by mutableStateOf(false); private set
+
+    fun refreshHome(manual: Boolean = true) {
         if (homeLoading) return
         homeLoading = true
         homeError = null
+        // сразу показываем прошлую подборку, свежую собираем в фоне
+        if (forYou.isEmpty()) forYou = com.volna.music.data.HomeCache.load("forYou")
+        if (picks.isEmpty()) picks = com.volna.music.data.HomeCache.load("picks")
+        homeSpinner = manual || forYou.isEmpty()
         viewModelScope.launch {
             try {
                 recent = withContext(Dispatchers.IO) { db.recent(15) }
                 topArtists = withContext(Dispatchers.IO) { db.artistWeights(10).map { it.first } }
-                forYou = Recommender.forYou(db)
-                picks = runCatching { Picks.forYou(db, forYou) }.getOrDefault(forYou.take(15))
+                // обе подборки собираются одновременно; каждая показывается, как только готова
+                val picksJob = async { runCatching { Picks.forYou(db, emptyList()) }.getOrDefault(emptyList()) }
+                val fresh = Recommender.forYou(db)
+                if (fresh.isNotEmpty()) {
+                    forYou = fresh
+                    com.volna.music.data.HomeCache.save("forYou", fresh)
+                }
+                homeSpinner = false
+                val p = picksJob.await()
+                val heard = withContext(Dispatchers.IO) { db.heardIds() }
+                val freshPicks = if (p.size >= 6) p else (p + forYou.filter { it.id !in heard }).distinctBy { it.id }.take(20)
+                if (freshPicks.isNotEmpty()) {
+                    picks = freshPicks
+                    com.volna.music.data.HomeCache.save("picks", freshPicks)
+                }
                 if (forYou.isEmpty()) homeError = "YouTube ничего не вернул. Нажмите «Повторить».\n\n[${Yt.lastDiagnostics ?: "-"}; ${java.util.Locale.getDefault()}; ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE}]"
             } catch (e: Exception) {
-                homeError = describeError(e)
+                if (forYou.isEmpty()) homeError = describeError(e)
             } finally {
                 homeLoading = false
+                homeSpinner = false
             }
         }
     }

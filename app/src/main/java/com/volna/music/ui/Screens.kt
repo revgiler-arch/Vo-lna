@@ -78,7 +78,7 @@ private val listPadding = PaddingValues(bottom = 16.dp)
 fun HomeScreen(vm: MainVm, onArtist: (String) -> Unit, theme: AppTheme, onTheme: (AppTheme) -> Unit) {
     // свайп вниз = «Обновить»
     androidx.compose.material3.pulltorefresh.PullToRefreshBox(
-        isRefreshing = vm.homeLoading,
+        isRefreshing = vm.homeSpinner,
         onRefresh = { vm.refreshHome(); vm.loadYt() },
         modifier = Modifier.fillMaxSize(),
     ) {
