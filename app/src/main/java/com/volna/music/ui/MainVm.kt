@@ -98,6 +98,9 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     var picks by mutableStateOf<List<Track>>(emptyList()); private set
     var topArtists by mutableStateOf<List<String>>(emptyList()); private set
     var homeLoading by mutableStateOf(false); private set
+
+    /** Крутилка «обновляется» на главной: только при ручном обновлении или когда показывать нечего. */
+    var homeSpinner by mutableStateOf(false); private set
     var homeError by mutableStateOf<String?>(null); private set
 
     // ---------- поиск ----------
@@ -563,9 +566,6 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     fun isLiked(t: Track) = liked.any { it.id == t.id }
 
     // ---------- главная ----------
-
-    /** Крутилка «обновляется» на главной: только при ручном обновлении или когда показывать нечего. */
-    var homeSpinner by mutableStateOf(false); private set
 
     fun refreshHome(manual: Boolean = true) {
         if (homeLoading) return
