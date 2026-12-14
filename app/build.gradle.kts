@@ -12,8 +12,8 @@ android {
         applicationId = "com.volna.music"
         minSdk = 26
         targetSdk = 35
-        versionCode = 36
-        versionName = "1.21.36"
+        versionCode = 37
+        versionName = "1.21.37"
     }
 
     // Один и тот же ключ для всех сборок: новая версия ставится поверх старой
@@ -84,6 +84,7 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:$media3")
     implementation("androidx.media3:media3-session:$media3")
     implementation("androidx.media3:media3-datasource:$media3")
+    implementation("androidx.media3:media3-datasource-okhttp:$media3")
     implementation("androidx.media3:media3-database:$media3")
 
     implementation("androidx.core:core-ktx:1.15.0")

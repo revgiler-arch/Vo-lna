@@ -17,10 +17,9 @@ import java.util.concurrent.TimeUnit
  * Запасной путь к потокам, когда основной клиент (NewPipeExtractor, клиент visionOS)
  * получает от YouTube «подтвердите, что вы не бот».
  *
- * Спрашиваем YouTube сами от имени других официальных клиентов — у них своя проверка:
- *  1. ТВ-приложение (TVHTML5) с вашим аккаунтом, если вы вошли, — с аккаунтом проверки на бота нет;
- *  2. то же ТВ-приложение без аккаунта;
- *  3. приложение для VR-шлема (ANDROID_VR).
+ * Спрашиваем YouTube сами от имени ТВ-приложения (TVHTML5) — у него своя проверка:
+ *  1. с вашим аккаунтом, если вы вошли, — с аккаунтом проверки на бота обычно нет;
+ *  2. без аккаунта.
  * Каждую найденную ссылку проверяем коротким запросом, прежде чем отдать плееру.
  */
 object YtFallback {
@@ -48,21 +47,10 @@ object YtFallback {
         extra = mapOf("deviceMake" to "Samsung", "deviceModel" to "UKS9800", "osName" to "Tizen", "osVersion" to "2.4.0"),
         usesJsPlayer = true,
     )
-    private val VR = Client(
-        key = "vr", name = "ANDROID_VR", nameId = 28, version = "1.65.10",
-        ua = "com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; " +
-            "eureka-user Build/SQ3A.220605.009.A1) gzip",
-        extra = mapOf(
-            "deviceMake" to "Oculus", "deviceModel" to "Quest 3", "androidSdkVersion" to 32,
-            "osName" to "Android", "osVersion" to "12L",
-        ),
-    )
-    private val clients = listOf(TV, VR)
+    // VR-клиент (ANDROID_VR) больше не годится: YouTube требует для его ссылок PO-токен и отвечает 403
+    private val clients = listOf(TV)
 
-    private val http = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
-        .build()
+    private val http = com.volna.music.net.Net.client
     private val JSON = "application/json".toMediaType()
 
     private val cache = ConcurrentHashMap<String, Streams>()

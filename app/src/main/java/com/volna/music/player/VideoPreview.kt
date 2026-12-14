@@ -13,7 +13,6 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import com.volna.music.data.Yt
@@ -53,10 +52,7 @@ class VideoPreview(private val ctx: Context, private val scope: CoroutineScope) 
             if (loadedId != id) return@launch
             if (url == null) { status = Status.NONE; return@launch }
 
-            val http = DefaultHttpDataSource.Factory()
-                .setAllowCrossProtocolRedirects(true)
-                .setConnectTimeoutMs(15_000)
-                .setReadTimeoutMs(20_000)
+            val http = androidx.media3.datasource.okhttp.OkHttpDataSource.Factory(com.volna.music.net.Net.client)
                 .setDefaultRequestProperties(mapOf("User-Agent" to StreamResolver.userAgentFor(url)))
             val p = ExoPlayer.Builder(ctx)
                 .setMediaSourceFactory(ProgressiveMediaSource.Factory(http))

@@ -1,20 +1,15 @@
 package com.volna.music.net
 
-import okhttp3.OkHttpClient
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.schabi.newpipe.extractor.downloader.Downloader
 import org.schabi.newpipe.extractor.downloader.Request
 import org.schabi.newpipe.extractor.downloader.Response
 import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
-import java.util.concurrent.TimeUnit
 
 /** HTTP-клиент для NewPipeExtractor. */
 class OkDownloader private constructor() : Downloader() {
 
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
-        .build()
+    private val client = Net.client
 
     override fun execute(request: Request): Response {
         val body = request.dataToSend()?.toRequestBody()

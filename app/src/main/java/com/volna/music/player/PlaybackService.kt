@@ -9,7 +9,6 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.exoplayer.ExoPlayer
@@ -44,6 +43,7 @@ class PlaybackService : MediaSessionService() {
 
     private var radioJob: Job? = null
     private val retried = HashSet<String>()
+    private val forcedFallback = HashSet<String>()
     private var autoRetries = 0
     private var skipsInRow = 0
 
@@ -57,10 +57,7 @@ class PlaybackService : MediaSessionService() {
         super.onCreate()
         com.volna.music.Diag.mark(this, "service:create")
 
-        val http = DefaultHttpDataSource.Factory()
-            .setAllowCrossProtocolRedirects(true)
-            .setConnectTimeoutMs(15_000)
-            .setReadTimeoutMs(20_000)
+        val http = androidx.media3.datasource.okhttp.OkHttpDataSource.Factory(com.volna.music.net.Net.client)
         val resolving = ResolvingDataSource.Factory(http, StreamResolver)
         val cached = CacheDataSource.Factory()
             .setCache(AudioCache.get(this))
@@ -159,7 +156,7 @@ class PlaybackService : MediaSessionService() {
     private fun resume() {
         if (player.mediaItemCount == 0) return
         player.currentMediaItem?.mediaId?.let(StreamResolver::invalidate)
-        retried.clear(); autoRetries = 0; skipsInRow = 0
+        retried.clear(); forcedFallback.clear(); autoRetries = 0; skipsInRow = 0
         if (player.playbackState == Player.STATE_ENDED) {
             if (player.hasNextMediaItem()) player.seekToNextMediaItem() else { launchRadio(); return }
         }
@@ -272,9 +269,17 @@ class PlaybackService : MediaSessionService() {
             StreamResolver.invalidate(id)
             val blocked = com.volna.music.ui.isBotBlock(error)
             com.volna.music.Diag.mark(this@PlaybackService, "player error: ${error.errorCodeName} blocked=$blocked")
+            val http = generateSequence(error as Throwable) { it.cause?.takeIf { c -> c !== it } }
+                .firstNotNullOfOrNull { (it as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)?.responseCode }
             when {
                 // ссылка могла протухнуть — сразу пробуем ещё раз
                 !blocked && retried.add(id) -> { player.prepare(); player.play() }
+                // свежая ссылка тоже 403 — основной клиент YouTube не пускает: берём ссылку запасным путём
+                (http == 403 || http == 410) && forcedFallback.add(id) -> {
+                    com.volna.music.data.YtFallback.markBlocked()
+                    StreamResolver.invalidate(id)
+                    player.prepare(); player.play()
+                }
                 // YouTube просит «подтвердить, что не бот» — подождём и попробуем сами один раз
                 blocked && autoRetries < 1 -> {
                     autoRetries++
