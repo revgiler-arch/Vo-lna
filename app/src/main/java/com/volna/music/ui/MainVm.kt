@@ -115,6 +115,11 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     // ---------- библиотека ----------
     var history by mutableStateOf<List<Track>>(emptyList()); private set
     var liked by mutableStateOf<List<Track>>(emptyList()); private set
+
+    // ---------- скачанное (хранится только внутри приложения) ----------
+    var downloads by mutableStateOf<List<Track>>(emptyList()); private set
+    var downloadProgress by mutableStateOf<Map<String, Float>>(emptyMap()); private set
+    var downloadsBytes by mutableStateOf(0L); private set
     var playlists by mutableStateOf<List<LocalPlaylist>>(emptyList()); private set
     var openPl by mutableStateOf<LocalPlaylist?>(null); private set
     var openPlTracks by mutableStateOf<List<Track>>(emptyList()); private set
@@ -317,6 +322,17 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     }
 
     init {
+        com.volna.music.data.Downloads.init()
+        viewModelScope.launch {
+            com.volna.music.data.Downloads.items.collect { list ->
+                downloads = list.map { it.track }
+                downloadsBytes = list.sumOf { it.size }
+            }
+        }
+        viewModelScope.launch { com.volna.music.data.Downloads.progress.collect { downloadProgress = it } }
+        viewModelScope.launch {
+            com.volna.music.data.Downloads.lastError.collect { e -> if (e != null) toast(e) }
+        }
         restoreImportDraft()
         viewModelScope.launch {
             // Незаконченный импорт храним в файле: переживёт обновление и перезапуск «Волны»
@@ -564,6 +580,20 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     }
 
     fun isLiked(t: Track) = liked.any { it.id == t.id }
+
+    fun isDownloaded(t: Track) = downloads.any { it.id == t.id }
+
+    fun download(tracks: List<Track>) {
+        val todo = tracks.filter { !isDownloaded(it) && it.id !in downloadProgress }
+        if (todo.isEmpty()) { toast("Уже скачано"); return }
+        com.volna.music.data.Downloads.enqueue(todo)
+        toast(if (todo.size == 1) "Скачиваю «${todo[0].title}»" else "Скачиваю ${todo.size} треков — смотрите в «Скачанных»")
+    }
+
+    fun deleteDownload(t: Track) {
+        com.volna.music.data.Downloads.delete(t.id)
+        toast("Удалено из скачанных")
+    }
 
     // ---------- главная ----------
 

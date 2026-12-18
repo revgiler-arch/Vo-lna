@@ -78,7 +78,7 @@ class PlaybackService : MediaSessionService() {
                     .build()
         }
         player = ExoPlayer.Builder(this, renderers)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(this).setDataSourceFactory(cached))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(this).setDataSourceFactory(LocalFirstDataSource.Factory(cached)))
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)

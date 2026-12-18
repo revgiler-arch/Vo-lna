@@ -1,5 +1,6 @@
 package com.volna.music.ui
 
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.text.font.FontWeight
@@ -459,11 +460,19 @@ fun LibraryScreen(vm: MainVm) {
                 IconButton(onClick = { confirmClear = true }) { Icon(Icons.Filled.DeleteSweep, "Очистить историю") }
             }
         }
-        TabRow(selectedTabIndex = tab) {
-            Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Любимые") })
-            Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Плейлисты") })
-            Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("История") })
-            Tab(selected = tab == 3, onClick = { tab = 3 }, text = { Text("YouTube") })
+        // порядок вкладок на экране; номера (tab) не меняем — на них завязаны переходы
+        val order = listOf(0 to "Любимые", 4 to "Скачанные", 1 to "Плейлисты", 2 to "История", 3 to "YouTube")
+        androidx.compose.material3.ScrollableTabRow(
+            selectedTabIndex = order.indexOfFirst { it.first == tab }.coerceAtLeast(0),
+            edgePadding = 8.dp,
+        ) {
+            order.forEach { (i, title) ->
+                Tab(selected = tab == i, onClick = { tab = i }, text = { Text(title) })
+            }
+        }
+        if (tab == 4) {
+            DownloadsTab(vm)
+            return@Column
         }
         if (tab == 1) {
             PlaylistsTab(vm)
@@ -501,6 +510,11 @@ fun LibraryScreen(vm: MainVm) {
                         FilledTonalButton(onClick = { vm.play(list.shuffled()) }) {
                             Icon(Icons.Filled.Shuffle, null); Spacer(Modifier.width(6.dp)); Text("Вперемешку")
                         }
+                        if (tab == 0 && list.any { !vm.isDownloaded(it) }) {
+                            androidx.compose.material3.OutlinedIconButton(onClick = { vm.download(list) }) {
+                                Icon(androidx.compose.material.icons.Icons.Filled.Download, "Скачать все любимые")
+                            }
+                        }
                     }
                 }
             }
@@ -508,6 +522,57 @@ fun LibraryScreen(vm: MainVm) {
                 TrackRow(t, vm, onClick = { vm.play(list, i) })
             }
         }
+    }
+}
+
+/** Скачанное: играет без интернета, хранится только внутри приложения. */
+@Composable
+private fun DownloadsTab(vm: MainVm) {
+    val list = vm.downloads
+    val pending = vm.downloadProgress
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = listPadding) {
+        item {
+            Text(
+                if (list.isEmpty() && pending.isEmpty()) {
+                    "Скачанные треки играют без интернета. Нажмите ⋮ у трека → «Скачать» " +
+                        "или кнопку загрузки у «Любимых». Файлы хранятся только внутри «Волны» — " +
+                        "в галерее и файлах телефона их не видно."
+                } else {
+                    "${list.size} ${plural(list.size, "трек", "трека", "треков")} · " +
+                        android.text.format.Formatter.formatShortFileSize(androidx.compose.ui.platform.LocalContext.current, vm.downloadsBytes) +
+                        " · только внутри приложения" +
+                        if (pending.isNotEmpty()) " · качается ещё ${pending.size}" else ""
+                },
+                Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (list.isNotEmpty()) {
+            item {
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { vm.play(list) }) {
+                        Icon(Icons.Filled.PlayArrow, null); Spacer(Modifier.width(6.dp)); Text("Слушать")
+                    }
+                    FilledTonalButton(onClick = { vm.play(list.shuffled()) }) {
+                        Icon(Icons.Filled.Shuffle, null); Spacer(Modifier.width(6.dp)); Text("Вперемешку")
+                    }
+                }
+            }
+        }
+        itemsIndexed(list, key = { _, t -> "dl" + t.id }) { i, t ->
+            TrackRow(t, vm, onClick = { vm.play(list, i) })
+        }
+    }
+}
+
+private fun plural(n: Int, one: String, few: String, many: String): String {
+    val m10 = n % 10
+    val m100 = n % 100
+    return when {
+        m10 == 1 && m100 != 11 -> one
+        m10 in 2..4 && m100 !in 12..14 -> few
+        else -> many
     }
 }
 

@@ -3,6 +3,7 @@ package com.volna.music.ui
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,6 +15,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
+import androidx.compose.material.icons.filled.DownloadDone
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Downloading
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Favorite
@@ -95,13 +100,28 @@ fun TrackRow(
             )
             val sub = listOf(track.artist, if (track.durationSec > 0) formatTime(track.durationSec) else "")
                 .filter { it.isNotBlank() }.joinToString(" · ")
-            Text(
-                sub,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // скачано — значок перед исполнителем
+                if (vm.isDownloaded(track)) {
+                    Icon(
+                        Icons.Filled.DownloadDone, "Скачано",
+                        Modifier.size(14.dp).padding(end = 2.dp), tint = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                Text(
+                    sub,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            vm.downloadProgress[track.id]?.let { p ->
+                androidx.compose.material3.LinearProgressIndicator(
+                    progress = { p },
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp).height(3.dp),
+                )
+            }
         }
         if (onRemove != null) {
             IconButton(onClick = onRemove) { Icon(Icons.Filled.Close, "Убрать из очереди") }
@@ -132,6 +152,25 @@ fun TrackMenu(track: Track, vm: MainVm, expanded: Boolean, onDismiss: () -> Unit
             leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, null) },
             onClick = { onDismiss(); vm.addToQueue(track) },
         )
+        val progress = vm.downloadProgress[track.id]
+        when {
+            progress != null -> DropdownMenuItem(
+                text = { Text(if (progress > 0f) "Скачивается… ${(progress * 100).toInt()}%" else "В очереди на скачивание") },
+                leadingIcon = { Icon(Icons.Filled.Downloading, null) },
+                enabled = false,
+                onClick = {},
+            )
+            vm.isDownloaded(track) -> DropdownMenuItem(
+                text = { Text("Удалить из скачанных") },
+                leadingIcon = { Icon(Icons.Filled.DeleteOutline, null) },
+                onClick = { onDismiss(); vm.deleteDownload(track) },
+            )
+            else -> DropdownMenuItem(
+                text = { Text("Скачать") },
+                leadingIcon = { Icon(Icons.Filled.Download, null) },
+                onClick = { onDismiss(); vm.download(listOf(track)) },
+            )
+        }
         val liked = vm.isLiked(track)
         DropdownMenuItem(
             text = { Text(if (liked) "Убрать из любимых" else "В любимые") },
