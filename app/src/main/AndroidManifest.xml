@@ -47,6 +47,11 @@
             android:exported="false"
             android:label="Вход в Google" />
 
+        <activity
+            android:name=".CaptchaActivity"
+            android:exported="false"
+            android:label="Проверка «Я не робот»" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"

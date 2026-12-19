@@ -19,6 +19,7 @@ object Net {
 
     val client: OkHttpClient = OkHttpClient.Builder()
         .dns(ipv4First)
+        .addInterceptor(Captcha.interceptor)
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .build()

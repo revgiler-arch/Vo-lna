@@ -12,8 +12,8 @@ android {
         applicationId = "com.volna.music"
         minSdk = 26
         targetSdk = 35
-        versionCode = 38
-        versionName = "1.22.38"
+        versionCode = 39
+        versionName = "1.22.39"
     }
 
     // Один и тот же ключ для всех сборок: новая версия ставится поверх старой

@@ -52,7 +52,7 @@ object YtAccount {
         CookieManager.getInstance().flush()
     }
 
-    private val http = OkHttpClient.Builder()
+    private val http = com.volna.music.net.Net.client.newBuilder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .build()

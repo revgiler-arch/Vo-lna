@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.volna.music.ui
 
 import androidx.activity.compose.BackHandler
@@ -198,6 +200,12 @@ private fun BotCheckBanner(vm: MainVm, compact: Boolean) {
         androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(),
     ) { vm.onLoginResult(it.resultCode == android.app.Activity.RESULT_OK) }
     val openLogin = { login.launch(android.content.Intent(ctx, com.volna.music.LoginActivity::class.java)) }
+    val captcha = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(),
+    ) { if (it.resultCode == android.app.Activity.RESULT_OK) vm.retryAfterBotCheck() }
+    val openCaptcha = { captcha.launch(android.content.Intent(ctx, com.volna.music.CaptchaActivity::class.java)) }
+    // Google просит капчу (429) — или вы уже вошли, а YouTube всё равно не пускает: даём пройти проверку
+    val offerCaptcha = com.volna.music.net.Captcha.required || vm.ytLoggedIn
 
     Surface(
         color = MaterialTheme.colorScheme.errorContainer,
@@ -218,6 +226,8 @@ private fun BotCheckBanner(vm: MainVm, compact: Boolean) {
                 )
                 if (!vm.ytLoggedIn) {
                     androidx.compose.material3.TextButton(onClick = openLogin) { Text("Войти") }
+                } else if (offerCaptcha) {
+                    androidx.compose.material3.TextButton(onClick = openCaptcha) { Text("Проверка") }
                 }
                 androidx.compose.material3.TextButton(onClick = vm::retryAfterBotCheck) { Text("Повторить") }
             }
@@ -227,20 +237,35 @@ private fun BotCheckBanner(vm: MainVm, compact: Boolean) {
                 Spacer(Modifier.height(4.dp))
                 Text(
                     if (vm.ytLoggedIn) {
-                        "Так бывает с мобильным интернетом и VPN. Смените сеть (Wi‑Fi ↔ мобильный) и нажмите «Повторить»."
+                        "Вход уже выполнен. Пройдите проверку «Я не робот», если Google её покажет, " +
+                            "или смените сеть (Wi‑Fi ↔ мобильный) и нажмите «Повторить»."
                     } else {
                         "С аккаунтом Google YouTube обычно не проверяет. Войдите один раз — трек сразу заиграет."
                     },
                     style = MaterialTheme.typography.bodySmall,
                 )
                 Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.foundation.layout.FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     if (!vm.ytLoggedIn) {
                         androidx.compose.material3.Button(onClick = openLogin) { Text("Войти через Google") }
-                        androidx.compose.material3.OutlinedButton(onClick = vm::retryAfterBotCheck) { Text("Повторить") }
                     } else {
-                        androidx.compose.material3.Button(onClick = vm::retryAfterBotCheck) { Text("Повторить") }
+                        androidx.compose.material3.Button(onClick = openCaptcha) { Text("Пройти проверку") }
                     }
+                    if (!vm.ytLoggedIn && offerCaptcha) {
+                        androidx.compose.material3.OutlinedButton(onClick = openCaptcha) { Text("Капча") }
+                    }
+                    androidx.compose.material3.OutlinedButton(onClick = vm::retryAfterBotCheck) { Text("Повторить") }
+                }
+                // что ответил YouTube запасному пути — для скриншота
+                com.volna.music.data.YtFallback.lastReport?.let { r ->
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Подробности: ${r.take(220)}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.75f),
+                    )
                 }
             }
         }
