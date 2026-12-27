@@ -1,0 +1,23 @@
+I/AndroidRuntime( 1804): VM exiting with result code 0, cleanup skipped.
+I/AndroidRuntime( 1809): VM exiting with result code 0, cleanup skipped.
+D/AndroidRuntime( 1835): >>>>>> START com.android.internal.os.WebViewZygoteInit uid 1053 <<<<<<
+D/AndroidRuntime( 2447): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+D/AndroidRuntime( 2447): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime( 2447): Shutting down VM
+I/PackageManager.DexOptimizer( 1582): Running dexopt (dexoptNeeded=1) on: /data/app/com.volna.music-TSAbcFnpjTY7JbohyQzaJg==/base.apk pkg=com.volna.music isa=x86_64 dexoptFlags=boot_complete,public target-filter=quicken oatDir=/data/app/com.volna.music-TSAbcFnpjTY7JbohyQzaJg==/oat sharedLibraries=PCL[]
+I/dex2oat ( 2662): /system/bin/dex2oat --input-vdex-fd=-1 --output-vdex-fd=10 --compiler-filter=quicken --classpath-dir=/data/app/com.volna.music-TSAbcFnpjTY7JbohyQzaJg== --class-loader-context=PCL[]
+W/BroadcastQueue( 1582): Background execution not allowed: receiving Intent { act=android.intent.action.PACKAGE_ADDED dat=package:com.volna.music flg=0x4000010 (has extras) } to com.svox.pico/.VoiceDataInstallerReceiver
+D/ImsResolver( 1894): maybeAddedImsService, packageName: com.volna.music
+I/ActivityManager( 1582): START u0 {flg=0x10000000 cmp=com.volna.music/.MainActivity} from uid 2000
+I/ActivityManager( 1582): Start proc 2737:com.volna.music/u0a59 for activity com.volna.music/.MainActivity
+I/ActivityManager( 1582): Displayed com.volna.music/.MainActivity: +651ms
+D/ProfileInstaller( 2737): Installing profile for com.volna.music
+D/AndroidRuntime( 2865): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+D/AndroidRuntime( 2865): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime( 2865): Shutting down VM
+D/AndroidRuntime( 2877): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+D/AndroidRuntime( 2877): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime( 2877): Shutting down VM
+D/AndroidRuntime( 2887): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+D/AndroidRuntime( 2887): Calling main entry com.android.commands.input.Input
+D/AndroidRuntime( 2887): Shutting down VM

@@ -1,0 +1,7 @@
+Starting: Intent { cmp=com.volna.music/.MainActivity }
+Status: ok
+Activity: com.volna.music/.MainActivity
+ThisTime: 651
+TotalTime: 651
+WaitTime: 656
+Complete
