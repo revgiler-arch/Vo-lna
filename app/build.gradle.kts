@@ -37,7 +37,9 @@ android {
             if (volna != null) signingConfig = volna
         }
         release {
-            isMinifyEnabled = false
+            // оптимизация R8: интерфейс на Compose без неё заметно тормозит на слабых устройствах (магнитола)
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = volna ?: signingConfigs.getByName("debug")
         }
     }
