@@ -8,7 +8,8 @@ import java.util.Locale
 
 /**
  * Журнал шагов запуска. Если прошлый запуск не дошёл до «ui:ok» (упал, в том числе
- * нативно или в фоновом плеере), при следующем открытии покажем, на каком шаге это случилось.
+ * нативно или в фоновом плеере), упал/завис во время работы или экран надолго «замирал» —
+ * при следующем открытии покажем, где это случилось.
  */
 object Diag {
     private fun file(ctx: Context) = File(ctx.filesDir, "last_run.txt")
@@ -35,6 +36,16 @@ object Diag {
                         r == android.app.ApplicationExitInfo.REASON_INITIALIZATION_FAILURE
                     previousRun += "Как завершился: ${reasonName(r)}" +
                         (info.description?.let { " ($it)" } ?: "") + "\n"
+                    // зависание — Android хранит, где стоял главный поток: это и есть причина
+                    if (r == android.app.ApplicationExitInfo.REASON_ANR) {
+                        val trace = runCatching {
+                            info.traceInputStream?.bufferedReader()?.use { rd ->
+                                rd.lineSequence().dropWhile { !it.startsWith("\"main\"") }
+                                    .takeWhile { it.isNotBlank() }.take(40).joinToString("\n")
+                            }
+                        }.getOrNull()
+                        if (!trace.isNullOrBlank()) previousRun += "Где зависло:\n$trace\n"
+                    }
                 }
             }
         }
@@ -53,9 +64,36 @@ object Diag {
 
     fun clearPrevious() { previousRun = null }
 
+    /**
+     * Сторож главного потока: если экран не отвечает дольше 5 секунд (чёрный экран, «тупит»),
+     * записываем, чем именно занят главный поток. Работает на любом Android, в том числе на магнитоле.
+     */
+    fun startWatchdog(ctx: Context) {
+        val app = ctx.applicationContext
+        val main = android.os.Handler(android.os.Looper.getMainLooper())
+        kotlin.concurrent.thread(isDaemon = true, name = "volna-watchdog") {
+            var reported = 0
+            while (reported < 3) {
+                val ticked = java.util.concurrent.atomic.AtomicBoolean(false)
+                main.post { ticked.set(true) }
+                try { Thread.sleep(5_000) } catch (_: InterruptedException) { return@thread }
+                if (!ticked.get()) {
+                    reported++
+                    val st = android.os.Looper.getMainLooper().thread.stackTrace
+                        .take(30).joinToString("\n") { "  at $it" }
+                    mark(app, "STALL: экран не отвечал больше 5 секунд, главный поток был тут:\n$st")
+                    // ждём, пока отпустит, чтобы не писать одно и то же
+                    while (!ticked.get()) try { Thread.sleep(1_000) } catch (_: InterruptedException) { return@thread }
+                }
+            }
+        }
+    }
+
     /** Прошлый запуск оборвался до того, как интерфейс нормально поработал. */
     fun previousFailed(): Boolean {
         val p = previousRun ?: return false
+        // упал или завис уже во время работы (после открытия экрана) — тоже показываем
+        if (lastExitBad == true || p.contains("STALL")) return true
         if (p.contains("ui:ok")) return false
         lastExitBad?.let { return it }
         // Android 10 и старее: ошибка — только если записано падение или не открылся экран.

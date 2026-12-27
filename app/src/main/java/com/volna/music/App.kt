@@ -17,6 +17,7 @@ class App : Application() {
         instance = this
         installCrashRecorder()
         Diag.begin(this)
+        Diag.startWatchdog(this)
         db = MusicDb(this)
         val locale = Locale.getDefault()
         val lang = locale.language.takeIf { it.matches(Regex("[a-z]{2,3}")) } ?: "en"
